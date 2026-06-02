@@ -2,7 +2,6 @@ from collections import defaultdict
 from dataclasses import dataclass
 from functools import lru_cache
 from typing import Optional, Iterator
-from pathlib import Path
 import os
 import click
 import html
@@ -10,13 +9,13 @@ from dotenv import dotenv_values
 from rich.console import Console
 from rich.table import Table
 
-from .printing import get_supported_printers, send_zpl, send_zpl_templated
+from .printing import get_supported_printers, send_brother_ql_label
 from .snipeit import SnipeIt
 
 config = {**dotenv_values(".env"), **os.environ}
 ASSET_PREFIX: str = config.get("ASSET_PREFIX", "") or ""
 
-LABEL_STOCK = {"asset": "50.8x25.4mm", "box": "76.2x50.8mm"}
+LABEL_STOCK = {"asset": "62mm endless", "box": "62mm endless"}
 
 ALL_ASSETS = None
 
@@ -27,13 +26,6 @@ class AssetDetails:
     name: str
     id: int
     contents: Optional[str]
-
-
-def load_templates(printer: str):
-    templates_dir = Path(__file__).parent / "templates"
-    for template_file in templates_dir.glob("*.zpl"):
-        with template_file.open() as template:
-            send_zpl(printer, template.read())
 
 
 def tag2id(tag: str) -> int:
@@ -56,33 +48,26 @@ def parse_asset_ids(asset_ids: str) -> Iterator[int]:
 
 
 def asset_url(asset_id: int) -> str:
-    if config.get("SNIPEIT_URL") is None:
+    url = config.get("SNIPEIT_URL")
+    if url is None:
         raise ValueError("No SNIPEIT_URL configured")
-    return config["SNIPEIT_URL"] + f"/hardware/{asset_id}"
-
-
-def format_textbox(text: Optional[str], max_lines: int) -> str:
-    if text is None:
-        return ""
-    lines = map(lambda l: l.strip(), text.split("\n"))
-    lines = list(filter(lambda l: l != "", lines))
-    return r"\&".join(lines[:max_lines])
+    return url + f"/hardware/{asset_id}"
 
 
 def print_asset_labels(
-    assets: list[AssetDetails], printer: str, template: str, copies: int = 1
+    assets: list[AssetDetails], printer: str, model: str, template: str, copies: int = 1
 ):
-    batch = []
     for asset in assets:
-        batch += [
-            {
-                1: asset.name,
-                2: asset.tag,
-                3: f"QA,{asset_url(asset.id)}",
-                4: format_textbox(asset.contents, 8),
-            }
-        ] * copies
-    send_zpl_templated(printer, f"{template.upper()}.ZPL", batch)
+        send_brother_ql_label(
+            tag=asset.tag,
+            name=asset.name,
+            qr_url=asset_url(asset.id),
+            contents=asset.contents,
+            template=template,
+            printer=printer,
+            model=model,
+            copies=copies,
+        )
 
 
 @lru_cache
@@ -129,8 +114,10 @@ def get_contents(si: SnipeIt, asset: dict):
     return "\n".join(contents)
 
 
-def do_print(printer: str, si: SnipeIt, console: Console, template: str):
+def do_print(printer: str, model: str, si: SnipeIt, console: Console, template: str):
     asset_ids = console.input("Enter asset IDs or tags: ")
+    #asset_ids = console.input("Enter asset IDs or tags: ").strip()
+    #asset_ids = "".join(c for c in asset_ids if c >= " ")
     assets = [
         si.get_asset_by_tag(id2tag(asset_id)) for asset_id in parse_asset_ids(asset_ids)
     ]
@@ -167,13 +154,10 @@ def do_print(printer: str, si: SnipeIt, console: Console, template: str):
     confirm = console.input("Print these assets (y/n)? ")
     if confirm.lower() == "y":
         raw = console.input("How many copies? ")
-        if not raw:
-            copies = 1
-        else:
-            copies = int(raw)
+        copies = int(raw) if raw else 1
 
         click.secho(f"Printing labels for {len(assets)} assets...", fg="blue")
-        print_asset_labels(asset_details, printer, template, copies)
+        print_asset_labels(asset_details, printer, model, template, copies)
 
 
 @click.option("--printer", "-p", help="Printer to use")
@@ -197,14 +181,15 @@ def labelprint(printer: Optional[str], template: str):
             )
         printer = printers[0]
 
-    for key in ("SNIPEIT_URL", "SNIPEIT_TOKEN", "ASSET_PREFIX"):
+    for key in ("SNIPEIT_URL", "SNIPEIT_TOKEN", "ASSET_PREFIX", "BROTHER_QL_MODEL"):
         if key not in config:
             raise click.ClickException(f"{key} not set in environment")
 
+    model = config["BROTHER_QL_MODEL"]
+    assert model is not None
+
     console = Console()
     si = SnipeIt(config.get("SNIPEIT_URL"), config.get("SNIPEIT_TOKEN"))
-    click.secho(f"Initialising printer {printer}...", fg="blue")
-    load_templates(printer)
 
     click.secho(
         f"You are printing {template} labels - "
@@ -213,7 +198,7 @@ def labelprint(printer: Optional[str], template: str):
     )
 
     while True:
-        do_print(printer, si, console, template)
+        do_print(printer, model, si, console, template)
 
 
 if __name__ == "__main__":

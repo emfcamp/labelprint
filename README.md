@@ -14,4 +14,4 @@ SNIPEIT_TOKEN=<token>
 
 Make sure the Zebra printer is connected and shows up as a printer in the OS.
 
-Then run `uv run python -m emf_labelprint.labelprint`.
+Then run `uv run python -m emf_labelprint_ql.labelprint`.

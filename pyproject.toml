@@ -1,9 +1,9 @@
 [project]
-name = "emf_labelprint"
+name = "emf_labelprint_ql"
 version = "0.1.0"
 description = ""
 authors = [{ name = "Russ Garrett", email = "russ@garrett.co.uk" }]
-requires-python = ">=3.11,<4"
+requires-python = ">=3.13,<4"
 readme = "README.md"
 dependencies = [
     "requests>=2.31.0,<3",
@@ -11,6 +11,10 @@ dependencies = [
     "colorama>=0.4.6,<0.5",
     "python-dotenv>=1.0.0,<2",
     "rich>=13.7.0,<14",
+    "brother_ql @ git+https://github.com/luxardolabs/brother_ql.git",
+    "qrcode[pil]>=7.4",
+    "python-barcode[images]>=0.14",
+    "pillow>=10.0",
 ]
 
 [dependency-groups]
