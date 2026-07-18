@@ -167,7 +167,7 @@ def do_print(printer: str, si: SnipeIt, console: Console, template: str):
     console.print(table)
     confirm = console.input("Print these assets (y/n)? ")
     if confirm.lower() == "y":
-        raw = console.input("How many copies? ")
+        raw = console.input("How many copies? [1] ")
         if not raw:
             copies = 1
         else:
