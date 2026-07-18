@@ -4,6 +4,7 @@ from functools import lru_cache
 from typing import Optional, Iterator
 from pathlib import Path
 import os
+import readline
 import click
 import html
 from dotenv import dotenv_values
@@ -130,6 +131,14 @@ def get_contents(si: SnipeIt, asset: dict):
     return "\n".join(contents)
 
 
+def input_without_history(console: Console, prompt: str) -> str:
+    # Get console input without adding it to readline history
+    result = console.input(prompt)
+    if result:
+        readline.remove_history_item(readline.get_current_history_length() - 1)
+    return result
+
+
 def do_print(printer: str, si: SnipeIt, console: Console, template: str):
     asset_ids = console.input("Enter asset IDs or tags: ")
     assets = [
@@ -165,9 +174,9 @@ def do_print(printer: str, si: SnipeIt, console: Console, template: str):
         asset_details.append(details)
 
     console.print(table)
-    confirm = console.input("Print these assets (y/n)? ")
+    confirm = input_without_history(console, "Print these assets (y/n)? ")
     if confirm.lower() == "y":
-        raw = console.input("How many copies? [1] ")
+        raw = input_without_history(console, "How many copies? [1] ")
         if not raw:
             copies = 1
         else:
