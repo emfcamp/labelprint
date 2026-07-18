@@ -37,6 +37,7 @@ def load_templates(printer: str):
 
 
 def tag2id(tag: str) -> int:
+    tag = tag.strip()
     if tag.startswith(ASSET_PREFIX):
         return int(tag[len(ASSET_PREFIX) :])
     return int(tag)
